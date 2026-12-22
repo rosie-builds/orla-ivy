@@ -1,5 +1,5 @@
 /* Offline shell for the storefront. */
-var CACHE = 'store-v1';
+var CACHE = 'store-v2';
 var SHELL = ['./', './index.html', './styles.css', './data.js', './app.js', './lib.js', './ui.js', './views.js', './commerce.js', './manifest.webmanifest'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL).catch(function () {}); }).then(function () { return self.skipWaiting(); }));

@@ -8,50 +8,109 @@
   function cats() { return cfg.categories || []; }
   function catName(id) { var c = cats().filter(function (x) { return x.id === id; })[0]; return c ? t(c.name) : ''; }
 
+  function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+
   function filtered(route) {
     var q = (route.q.q || '').toLowerCase().trim();
     var cat = route.param || route.q.cat || '';
     var sort = route.q.sort || 'featured';
-    var max = Number(route.q.max || 0);
+    var metal = route.q.metal || '';
+    var mat = route.q.mat || '';
+    var coll = route.q.coll || '';
+    var min = num(route.q.min);
+    var max = num(route.q.max);
+    var onlyNew = route.q.new === '1';
     var list = cfg.products.slice();
     if (cat && cat !== 'all') list = list.filter(function (p) { return p.cat === cat; });
+    if (metal) list = list.filter(function (p) { return p.metal === metal; });
+    if (mat) list = list.filter(function (p) { return p.mat === mat; });
+    if (coll) list = list.filter(function (p) { return (p.coll || []).indexOf(coll) > -1; });
+    if (onlyNew) list = list.filter(function (p) { return p.isNew; });
+    if (min) list = list.filter(function (p) { return p.price >= min; });
+    if (max) list = list.filter(function (p) { return p.price <= max; });
     if (q) list = list.filter(function (p) {
       var hay = (t(p.name) + ' ' + (p.tags || []).join(' ') + ' ' + t(p.desc) + ' ' + catName(p.cat)).toLowerCase();
       return hay.indexOf(q) > -1;
     });
-    if (max) list = list.filter(function (p) { return p.price <= max; });
     if (sort === 'low') list.sort(function (a, b) { return a.price - b.price; });
     else if (sort === 'high') list.sort(function (a, b) { return b.price - a.price; });
     else if (sort === 'new') list.sort(function (a, b) { return (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0); });
-    return { list: list, q: q, cat: cat, sort: sort, max: max };
+    return { list: list, q: q, cat: cat, sort: sort, metal: metal, mat: mat, coll: coll, min: min, max: max, onlyNew: onlyNew };
   }
 
-  function chips(active) {
-    var all = '<button class="chip' + (!active || active === 'all' ? ' is-on' : '') + '" data-go="/shop">' + L('all') + '</button>';
-    return '<div class="chips">' + all + cats().map(function (c) {
-      return '<button class="chip' + (active === c.id ? ' is-on' : '') + '" data-go="/shop/' + c.id + '">' + esc(t(c.name)) + '</button>';
-    }).join('') + '</div>';
+  function shopHref(f, over) {
+    var o = { cat: f.cat, metal: f.metal, mat: f.mat, min: f.min, max: f.max, sort: f.sort, q: f.q, coll: f.coll, isNew: f.onlyNew };
+    Object.keys(over || {}).forEach(function (k) { o[k] = over[k]; });
+    var qs = [];
+    if (o.metal) qs.push('metal=' + o.metal);
+    if (o.mat) qs.push('mat=' + o.mat);
+    if (o.min) qs.push('min=' + o.min);
+    if (o.max) qs.push('max=' + o.max);
+    if (o.coll) qs.push('coll=' + o.coll);
+    if (o.isNew) qs.push('new=1');
+    if (o.sort && o.sort !== 'featured') qs.push('sort=' + o.sort);
+    if (o.q) qs.push('q=' + encodeURIComponent(o.q));
+    var base = '/shop' + (o.cat && o.cat !== 'all' ? '/' + o.cat : '');
+    return base + (qs.length ? '?' + qs.join('&') : '');
+  }
+
+  function labelFor(kind, id) {
+    var src = kind === 'metal' ? cfg.metals : kind === 'mat' ? cfg.materials : cfg.collections;
+    var hit = (src || []).filter(function (x) { return x.id === id; })[0];
+    return hit ? t(hit.name) : id;
+  }
+
+  function chipRow(label, items, kind, f, key) {
+    return '<div class="filter-row"><span class="filter-label">' + esc(label) + '</span><div class="chips chips-sm">' +
+      items.map(function (it) {
+        var on = f[key] === it.id;
+        var over = {}; over[key] = on ? '' : it.id;
+        return '<button class="chip' + (on ? ' is-on' : '') + '" data-go="' + shopHref(f, over) + '">' + esc(t(it.name)) + '</button>';
+      }).join('') + '</div></div>';
   }
 
   function shop(route) {
     var f = filtered(route);
-    var title = f.cat && f.cat !== 'all' ? catName(f.cat) : L('allProducts');
+    var collHit = f.coll ? (cfg.collections || []).filter(function (c) { return c.id === f.coll; })[0] : null;
+    var title = f.cat && f.cat !== 'all' ? catName(f.cat) : (collHit ? t(collHit.name) : L('allProducts'));
     var sorts = [['featured', L('sortFeatured')], ['low', L('priceLow')], ['high', L('priceHigh')], ['new', L('newest')]];
     var sortSel = '<div class="select-wrap"><select class="select" data-sort aria-label="' + L('sort') + '">' + sorts.map(function (s) {
       return '<option value="' + s[0] + '"' + (f.sort === s[0] ? ' selected' : '') + '>' + s[1] + '</option>';
     }).join('') + '</select></div>';
-    var prices = [['', L('all')], ['40', L('under') + ' ' + money(40)], ['90', L('under') + ' ' + money(90)], ['150', L('under') + ' ' + money(150)]];
-    var priceChips = '<div class="chips chips-sm">' + prices.map(function (p) {
-      var on = (p[0] === '' && !f.max) || (p[0] && String(f.max) === p[0]);
-      return '<button class="chip' + (on ? ' is-on' : '') + '" data-max="' + p[0] + '">' + esc(p[1]) + '</button>';
-    }).join('') + '</div>';
-    return '<section class="page-head wrap"><div class="eyebrow">' + esc(t(cfg.tagline)) + '</div>' +
+    var catChips = '<button class="chip' + (!f.cat || f.cat === 'all' ? ' is-on' : '') + '" data-go="' + shopHref(f, { cat: '' }) + '">' + L('all') + '</button>' +
+      cats().map(function (c) {
+        return '<button class="chip' + (f.cat === c.id ? ' is-on' : '') + '" data-go="' + shopHref(f, { cat: c.id }) + '">' + esc(t(c.name)) + '</button>';
+      }).join('') +
+      '<button class="chip chip-new' + (f.onlyNew ? ' is-on' : '') + '" data-go="' + shopHref(f, { isNew: !f.onlyNew }) + '">' + L('newOnly') + '</button>';
+    var bandChips = '<div class="chips chips-sm">' +
+      '<button class="chip' + (!f.min && !f.max ? ' is-on' : '') + '" data-go="' + shopHref(f, { min: '', max: '' }) + '">' + L('priceAny') + '</button>' +
+      cfg.priceBands.map(function (b) {
+        var on = f.min === b.min && f.max === b.max;
+        return '<button class="chip' + (on ? ' is-on' : '') + '" data-go="' + shopHref(f, { min: b.min, max: b.max }) + '">' + esc(t(b.name)) + '</button>';
+      }).join('') + '</div>';
+    var active = [];
+    if (f.metal) active.push({ label: labelFor('metal', f.metal), href: shopHref(f, { metal: '' }) });
+    if (f.mat) active.push({ label: labelFor('mat', f.mat), href: shopHref(f, { mat: '' }) });
+    if (f.coll) active.push({ label: labelFor('coll', f.coll), href: shopHref(f, { coll: '' }) });
+    if (f.min || f.max) active.push({ label: (f.min && f.max ? money(f.min) + ' - ' + money(f.max) : f.max ? L('under') + ' ' + money(f.max) : money(f.min) + ' ' + L('andUp')), href: shopHref(f, { min: '', max: '' }) });
+    if (f.onlyNew) active.push({ label: L('newOnly'), href: shopHref(f, { isNew: false }) });
+    var activeRow = active.length ? '<div class="active-row"><span class="filter-label">' + L('activeFilters') + '</span>' +
+      active.map(function (a) { return '<button class="pill" data-go="' + a.href + '">' + esc(a.label) + ' &times;</button>'; }).join('') +
+      '<button class="link" data-go="' + shopHref(f, { metal: '', mat: '', min: '', max: '', coll: '', isNew: false }) + '">' + L('clearFilters') + '</button></div>' : '';
+    return '<section class="page-head wrap"><div class="eyebrow">' + esc(collHit ? L('collection') : t(cfg.tagline)) + '</div>' +
       '<h1 class="display">' + esc(title) + '</h1>' +
-      '<p class="lede">' + esc(t(cfg.shopLede)) + '</p></section>' +
-      '<section class="wrap shop-bar">' + chips(f.cat) +
+      '<p class="lede">' + esc(collHit ? t(collHit.note) : t(cfg.shopLede)) + '</p></section>' +
+      '<section class="wrap shop-bar">' + '<div class="chips">' + catChips + '</div>' +
         '<div class="shop-tools"><form class="shop-search" data-shop-search><input class="input" name="q" value="' + esc(f.q) + '" placeholder="' + L('searchPlaceholder') + '" aria-label="' + L('search') + '"><button class="btn btn-sm" type="submit">' + L('search') + '</button></form>' + sortSel + '</div>' +
       '</section>' +
-      '<section class="wrap shop-meta"><span class="count-note">' + L('showing') + ' ' + f.list.length + ' ' + L('of') + ' ' + cfg.products.length + '</span>' + priceChips + '</section>' +
+      '<section class="wrap filter-panel">' +
+        chipRow(L('metal'), cfg.metals, 'metal', f, 'metal') +
+        chipRow(L('material'), cfg.materials, 'mat', f, 'mat') +
+        chipRow(L('collection'), cfg.collections, 'coll', f, 'coll') +
+        '<div class="filter-row"><span class="filter-label">' + L('price') + '</span>' + bandChips + '</div>' +
+      '</section>' +
+      '<section class="wrap shop-meta"><span class="count-note">' + L('showing') + ' ' + f.list.length + ' ' + L('of') + ' ' + cfg.products.length + '</span></section>' +
+      '<section class="wrap">' + activeRow + '</section>' +
       '<section class="wrap shop-grid">' + (f.list.length ? V.grid(f.list) : '<div class="empty"><p>' + L('noResults') + '</p><button class="btn" data-go="/shop">' + L('clearAll') + '</button></div>') + '</section>';
   }
 
@@ -66,7 +125,7 @@
         var sw = o.hex ? ' style="--sw:' + o.hex + '"' : '';
         return '<button class="opt' + (i === 0 ? ' is-on' : '') + (o.hex ? ' opt-sw' : '') + '" data-variant="' + i + '"' + sw + '>' + (o.hex ? '<i class="sw"></i>' : '') + '<span>' + esc(t(o.name)) + '</span></button>';
       }).join('') + '</div></div>' : '';
-    var gallery = [p.img].concat(p.gallery || [cfg.editorial]).filter(Boolean);
+    var gallery = [p.img].concat(p.gallery || [p.img.replace(/\.jpg$/, '-b.jpg')]).filter(Boolean);
     var thumbs = gallery.map(function (g, i) {
       return '<button class="pdp-thumb' + (i === 0 ? ' is-on' : '') + '" data-shot="' + A.img(g) + '"><img src="' + A.img(g) + '" alt=""></button>';
     }).join('');

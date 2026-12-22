@@ -5,6 +5,11 @@
   var esc = V.esc, L = V.L, t = V.t, money = V.money;
   var cat = function (id) { return cfg.categories.filter(function (c) { return c.id === id; })[0]; };
   var K = cfg.copy;
+  function heroPick() {
+    var n = A.catalog().filter(function (p) { return p.isNew; });
+    return n[0] || A.catalog()[0];
+  }
+
   function lines(o) { var parts = t(o).split('|'); return parts[0] + (parts[1] ? '<br><em>' + parts[1] + '</em>' : ''); }
 
   function banner() {
@@ -23,9 +28,9 @@
         '<button class="btn btn-ghost btn-lg" data-go="/collections">' + L('collections') + '</button></div>' +
         '<div class="hero-meta rv">' + K.meta.map(function (m) { return '<span>' + esc(t(m)) + '</span>'; }).join('') + '</div>' +
       '</div>' +
-      '<div class="hero-media rv"><div class="hero-frame"><img src="' + A.img('s1-hero.jpg') + '" alt="Fine gold chain worn at the collarbone"></div>' +
+      '<div class="hero-media rv"><div class="hero-frame"><img src="' + A.img(cfg.heroImg || 'hero.jpg') + '" alt="Freshwater pearl necklace worn at the collarbone"></div>' +
         '<div class="hero-ring" aria-hidden="true"></div>' +
-        '<div class="hero-tag"><span>New</span><b>Atlas layering set</b><em>' + money(176) + '</em></div>' +
+        '<div class="hero-tag" data-go="/p/' + A.slugOf(heroPick()) + '"><span>' + L('newOnly') + '</span><b>' + esc(t(heroPick().name)) + '</b><em>' + money(heroPick().price) + '</em></div>' +
       '</div>' +
     '</section>';
   }
@@ -36,26 +41,37 @@
   }
 
   function collections() {
-    var picks = ['rings', 'earrings', 'necklaces'];
-    return '<section class="wrap section">' + V.sectionHead(t(K.collEyebrow), t(K.collTitle), { href: '/collections', label: L('viewAll') }) +
-      '<div class="coll-grid">' + picks.map(function (id, i) {
-        var c = cat(id), n = A.catalog().filter(function (p) { return p.cat === id; }).length;
-        return '<a class="coll-tile rv' + (i === 0 ? ' wide' : '') + '" data-go="/shop/' + id + '">' +
-          '<img src="' + A.img(c.img) + '" alt="' + esc(t(c.name)) + '">' +
-          '<div class="coll-info"><h3>' + esc(t(c.name)) + '</h3><span>' + n + ' pieces</span></div></a>';
+    var list = cfg.collections || [];
+    return '<section class="wrap section">' + V.sectionHead(t(K.collEyebrow), t(K.collTitle), { href: '/shop', label: L('viewAll') }) +
+      '<div class="coll-grid">' + list.map(function (c, i) {
+        var n = A.catalog().filter(function (p) { return (p.coll || []).indexOf(c.id) > -1; }).length;
+        return '<a class="coll-tile rv' + (i === 0 ? ' wide' : '') + '" data-go="/shop?coll=' + c.id + '">' +
+          '<img src="' + A.img(c.img) + '" alt="' + esc(t(c.name)) + '" loading="lazy" decoding="async">' +
+          '<div class="coll-info"><h3>' + esc(t(c.name)) + '</h3><span>' + n + ' ' + L('pieces') + '</span>' +
+          '<em>' + esc(t(c.note)) + '</em></div></a>';
+      }).join('') + '</div></section>';
+  }
+
+  function categories() {
+    return '<section class="wrap section">' + V.sectionHead(t(K.catEyebrow), t(K.catTitle), { href: '/shop', label: L('viewAll') }) +
+      '<div class="cat-strip">' + cfg.categories.map(function (c) {
+        var n = A.catalog().filter(function (p) { return p.cat === c.id; }).length;
+        return '<a class="cat-tile rv" data-go="/shop/' + c.id + '">' +
+          '<div class="cat-tile-img"><img src="' + A.img(c.img) + '" alt="' + esc(t(c.name)) + '" loading="lazy" decoding="async"></div>' +
+          '<b>' + esc(t(c.name)) + '</b><span>' + n + '</span></a>';
       }).join('') + '</div></section>';
   }
 
   function newIn() {
     var list = A.catalog().filter(function (p) { return p.isNew; });
-    if (list.length < 4) list = list.concat(A.catalog().filter(function (p) { return !p.isNew; }));
-    return '<section class="wrap section">' + V.sectionHead(t(K.newEyebrow), t(K.newTitle), { href: '/shop?sort=new', label: L('viewAll') }) +
-      V.grid(list.slice(0, 4)) + '</section>';
+    if (list.length < 6) list = list.concat(A.catalog().filter(function (p) { return !p.isNew; }));
+    return '<section class="wrap section">' + V.sectionHead(t(K.newEyebrow), t(K.newTitle), { href: '/shop?new=1', label: L('viewAll') }) +
+      '<div class="rail">' + list.slice(0, 8).map(function (p) { return '<div class="rail-item">' + V.card(p) + '</div>'; }).join('') + '</div></section>';
   }
 
   function editorial() {
     return '<section class="section editorial"><div class="wrap editorial-grid">' +
-      '<div class="editorial-media rv"><img src="' + A.img('s1-edit.jpg') + '" alt="The jeweller workbench"></div>' +
+      '<div class="editorial-media rv"><img src="' + A.img(cfg.editorial || 'edit.jpg') + '" alt="The jeweller workbench"></div>' +
       '<div class="editorial-copy rv"><div class="eyebrow">' + esc(t(K.studioEyebrow)) + '</div>' +
         '<h2 class="display">' + esc(t(K.studioTitle)) + '</h2>' +
         '<p class="lede">' + esc(t(K.studioBody)) + '</p>' +
@@ -80,7 +96,7 @@
   }
 
   function home() {
-    return hero() + marquee() + collections() + newIn() + editorial() + journalTeaser() + gifting();
+    return hero() + marquee() + newIn() + categories() + collections() + editorial() + journalTeaser() + gifting();
   }
 
   function collectionsPage() {
@@ -102,7 +118,7 @@
   function aboutPage() {
     return '<section class="wrap page-head"><div class="eyebrow">' + L('about') + '</div><h1 class="display">' + lines(K.aboutTitle) + '</h1>' +
       '<p class="lede">' + esc(t(K.aboutLede)) + '</p></section>' +
-      '<section class="wrap about-grid"><div class="rv"><img src="' + A.img('s1-edit.jpg') + '" alt="Studio bench"></div>' +
+      '<section class="wrap about-grid"><div class="rv"><img src="' + A.img(cfg.editorial || 'edit.jpg') + '" alt="Studio bench"></div>' +
       '<div class="rv"><h2 class="display">What we do</h2><p>Solid gold rather than plating, freshwater pearl rather than shell, natural stone rather than glass. Each piece is finished by hand and checked in daylight before it is packed.</p>' +
       '<h2 class="display">What we do not do</h2><p>No seasonal churn, no invented scarcity, no reviews we wrote ourselves. If something is out of stock, it is because it is being made.</p>' +
       '<button class="btn" data-go="/shop">' + L('shopAll') + '</button></div></section>';

@@ -8,6 +8,11 @@
   function t(o) { return A.t(o); }
   function money(n) { return A.money(n); }
 
+  function nameOf(list, id) {
+    var hit = (list || []).filter(function (x) { return x.id === id; })[0];
+    return hit ? t(hit.name) : '';
+  }
+
   function navLinks() {
     return [
       { href: '/shop', label: L('shop') },
@@ -69,7 +74,8 @@
   function card(p, opts) {
     opts = opts || {};
     var cat = (cfg.categories || []).filter(function (c) { return c.id === p.cat; })[0];
-    var badge = p.badge ? '<span class="card-badge">' + esc(t(p.badge)) + '</span>' : (p.was ? '<span class="card-badge">' + L('discount') + '</span>' : '');
+    var badge = p.badge ? '<span class="card-badge">' + esc(t(p.badge)) + '</span>' : (p.was ? '<span class="card-badge">' + L('discount') + '</span>' : (p.isNew ? '<span class="card-badge is-new">' + L('badgeNew') + '</span>' : ''));
+    var spec = [nameOf(cfg.metals, p.metal), nameOf(cfg.materials, p.mat)].filter(Boolean).join(' \u00b7 ');
     var sold = !A.available(p);
     var price = '<span class="price">' + money(p.price) + '</span>' + (p.was ? '<s class="was">' + money(p.was) + '</s>' : '');
     return '<article class="card rv' + (sold ? ' is-sold' : '') + '" data-pid="' + p.id + '">' +
@@ -82,6 +88,7 @@
       '<div class="card-body">' +
         (cat ? '<div class="card-cat">' + esc(t(cat.name)) + '</div>' : '') +
         '<a class="card-name" data-go="/p/' + A.slugOf(p) + '">' + esc(t(p.name)) + '</a>' +
+        (spec ? '<div class="card-spec">' + esc(spec) + '</div>' : '') +
         '<div class="card-price">' + price + '</div>' +
         (opts.noAdd ? '' : '<button class="card-add" data-add="' + p.id + '"' + (sold ? ' disabled' : '') + '>' + (sold ? L('soldOut') : L('addToCart')) + '</button>') +
       '</div>' +

@@ -157,7 +157,7 @@
   }
   function orders() { return state.orders; }
 
-  function setLang(l) { state.lang = l; write(); chrome(); document.dispatchEvent(new CustomEvent('app:lang')); }
+  function setLang(l) { state.lang = l; write(); chrome(); if (renderFn) render(); document.dispatchEvent(new CustomEvent('app:lang')); }
   function setTheme(t) { state.theme = t; write(); chrome(); }
   function toggleTheme() { setTheme(state.theme === 'light' ? 'dark' : 'light'); }
 
@@ -213,6 +213,7 @@
 
   function reveal(root) {
     var els = (root || document).querySelectorAll('.rv:not(.in)');
+    if (SHOT) { for (var s0 = 0; s0 < els.length; s0++) els[s0].classList.add('in'); return; }
     if (!('IntersectionObserver' in window)) { for (var i = 0; i < els.length; i++) els[i].classList.add('in'); return; }
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
